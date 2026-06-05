@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Coffee Time</title>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #fefae0;
+            --primary-color: #6f4e37;
+            --accent-color: #bc6c25;
+            --text-color: #4a3b32;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Moving Coffee Background */
+        .bg-element {
+            position: absolute;
+            font-size: 24px;
+            user-select: none;
+            pointer-events: none;
+            z-index: 1;
+            opacity: 0.6;
+        }
+
+        h1 {
+            font-size: 3.5rem;
+            color: var(--primary-color);
+            margin-bottom: 2rem;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+            z-index: 10;
+        }
+
+        .container {
+            display: flex;
+            gap: 4rem;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+            width: 90%;
+            max-width: 800px;
+        }
+
+        .slot-box {
+            background: white;
+            padding: 2rem;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(111, 78, 55, 0.15);
+            border: 3px solid var(--primary-color);
+            width: 320px;
+            height: 250px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .display-window {
+            width: 100%;
+            height: 100px;
+            background: #fdfbf7;
+            border-radius: 12px;
+            border: 2px inset rgba(0,0,0,0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .display-text {
+            font-size: 1.5rem;
+            font-weight: bold;
+            text-align: center;
+            color: var(--primary-color);
+            padding: 0 10px;
+        }
+
+        /* Shuffling animation class */
+        .shuffling {
+            animation: blurShuffle 0.15s infinite alternate;
+        }
+
+        @keyframes blurShuffle {
+            0% { transform: translateY(-5px); filter: blur(1px); }
+            100% { transform: translateY(5px); filter: blur(2px); }
+        }
+
+        .action-btn {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 12px 28px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 15px rgba(111, 78, 55, 0.3);
+        }
+
+        .action-btn:hover {
+            background-color: var(--accent-color);
+            transform: translateY(-2px);
+        }
+
+        .action-btn:active {
+            transform: translateY(1px);
+        }
+
+        .action-btn:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        /* Big Reveal Modal Pop-up */
+        .reveal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(74, 59, 50, 0.6);
+            backdrop-filter: blur(5px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.5s ease;
+        }
+
+        .reveal-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .reveal-card {
+            background: var(--bg-color);
+            border: 5px solid var(--primary-color);
+            border-radius: 25px;
+            padding: 3rem;
+            text-align: center;
+            max-width: 550px;
+            width: 90%;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+            transform: scale(0.7);
+            transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .reveal-overlay.active .reveal-card {
+            transform: scale(1);
+        }
+
+        .reveal-title {
+            font-size: 2.5rem;
+            color: var(--accent-color);
+            margin-bottom: 1rem;
+        }
+
+        .reveal-question {
+            font-size: 1.6rem;
+            font-style: italic;
+            color: var(--text-color);
+            margin-bottom: 2rem;
+            line-height: 1.4;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Coffee Time</h1>
+
+    <div class="container">
+        <div class="slot-box">
+            <div class="display-window">
+                <div id="nameDisplay" class="display-text">☕ Ready?</div>
+            </div>
+            <button id="nameBtn" class="action-btn">Spin Name</button>
+        </div>
+
+        <div class="slot-box">
+            <div class="display-window">
+                <div id="questionDisplay" class="display-text">❓ Ready?</div>
+            </div>
+            <button id="questionBtn" class="action-btn">Spin Question</button>
+        </div>
+    </div>
+
+    <div id="revealOverlay" class="reveal-overlay">
+        <div class="reveal-card">
+            <div id="popName" class="reveal-title">Name</div>
+            <div id="popQuestion" class="reveal-question">Question goes here?</div>
+            <button onclick="closeReveal()" class="action-btn">Awesome!</button>
+        </div>
+    </div>
+
+    <script>
+        // Data arrays
+        const names = ["Priyadarshini", "Harsha", "Rishan", "Akanksha"];
+        const questions = [
+            "What’s your absolute ride-or-die coffee or tea order?",
+            "What’s a weird food combo you love that would make others totally ghost you?",
+            "If you could only eat one single meal for the rest of eternity, what are we locking in?",
+            "Are you a 'clean the plate' person or do you save the last perfect bite for the end?",
+            "What is your ultimate comfort food when you’re feeling completely drained?",
+            "Pineapple on pizza: Absolute masterpiece, or an immediate dealbreaker?",
+            "What’s your ultimate, go-to snack to munch on while you’re deep in the work zone?",
+            "What’s actually playing in your headphones while you work—lo-fi beats, chaotic energy, or total silence?",
+            "What’s one specific task that immediately drains your brain's battery to 0%?",
+            "What does your absolute dream, sci-fi-level desk setup look like if money wasn't real?",
+            "What’s your secret routine to hype yourself up before a big meeting or presentation?",
+            "If a zombie apocalypse broke out right now, who on the team is leading the survival squad?",
+            "What’s a movie or show you’ve watched so many times you can basically quote the whole script?",
+            "If you could magically teleport into any fictional universe, where are you living?",
+            "What’s the last show you completely binged or podcast you got obsessed with?",
+            "If you could have any superpower for just 24 hours, what are you picking?",
+            "What song instantly hypes you up the second it starts playing?",
+            "What’s a popular movie or show that everyone hypes up, but you just couldn't get into at all?",
+            "If you could instantly manifest anywhere in the world for a weekend getaway, where are you heading?",
+            "What’s a random hobby or skill you’ve always wanted to pick up but keep putting off?",
+            "Are you a morning person who gets things done early, or a night owl who gets a second wind at midnight?",
+            "What’s the most random or chaotic souvenir you’ve ever brought back from a trip?",
+            "If you had a world-class museum entirely to yourself for a night, which one are you exploring?",
+            "What is your go-to ritual to completely unwind after a chaotic week?",
+            "If a random million dollars dropped into your bank account today, what’s the first completely unnecessary luxury item you’re buying?",
+            "What is a totally useless talent or random party trick you can do?",
+            "If you had a personal theme song that played every time you walked into a room, what’s the vibe?",
+            "Would you rather speak every human language fluently, or be able to fully understand and talk to animals?",
+            "What’s the best piece of random, low-key advice someone gave you that actually stuck?",
+            "If you found a time machine, are you checking out the past or skipping ahead to the future?",
+            // --- EVEN MORE CASUAL QUESTIONS & STORIES ---
+    "What’s your absolute dream holiday vibe—are we talking lazy beach resort, cozy snowy cabin, or running around a huge city?",
+    "Tell us about a time you got completely lost somewhere but it actually turned into a super cool adventure.",
+    "Are you a 'pack everything two weeks early' traveler, or a 'throw random clothes in a bag two hours before the flight' chaotic traveler?",
+    "What’s the most insane, beautiful view you’ve ever seen with your own eyes?",
+    "Share a quick story about the most memorable or chaotic meal you’ve ever had while on a trip.",
+    "If you could open your own quirky themed cafe, what would the vibe and the signature drink be?",
+    "What’s a harmless, tiny pet peeve that secretly drives you absolutely crazy?",
+    "What is the single best concert or live event you’ve ever been to?",
+    "Have you ever had a random, awkward celebrity sighting? Tell us the story!",
+    "What’s your ultimate rainy-day activity—bingeing a series, gaming, or just sleeping through it?",
+    "What is the most random, unexpected gift someone gave you that you actually still use?",
+    "If you had to pick one: live on a boat forever, live in a camper van forever, or never leave your hometown again?",
+    "What’s a trend from the 90s or 2000s (fashion, music, slang) that you secretly wish would make a massive comeback?",
+    "Tell us about a random skill you learned during lockdown or a random weekend that you’re oddly proud of.",
+    "What’s your absolute favorite spot in your house or apartment to just chill out and do nothing?",
+    "Are you the type of person who buys souvenirs for everyone back home, or do you just buy weird snacks for yourself?",
+    "What’s the longest you’ve ever gone down a random internet rabbit hole, and what was it about?",
+    "If you could buy any animal in the world as a fully domesticated, chill pet, what are you bringing home?"
+        ];
+
+        // State Tracking
+        let nameRolling = false;
+        let questionRolling = false;
+        let finalName = "";
+        let finalQuestion = "";
+        let nameInterval, questionInterval;
+
+        // Elements
+        const nameBtn = document.getElementById('nameBtn');
+        const questionBtn = document.getElementById('questionBtn');
+        const nameDisplay = document.getElementById('nameDisplay');
+        const questionDisplay = document.getElementById('questionDisplay');
+        const revealOverlay = document.getElementById('revealOverlay');
+        const popName = document.getElementById('popName');
+        const popQuestion = document.getElementById('popQuestion');
+
+        // 1. Generate randomly moving background items (Coffee cups & Beans)
+        const totalFloatingItems = 20;
+        const items = ['☕', '🫘'];
+        
+        for (let i = 0; i < totalFloatingItems; i++) {
+            const el = document.createElement('div');
+            el.className = 'bg-element';
+            el.innerText = items[Math.floor(Math.random() * items.length)];
+            el.style.left = Math.random() * 100 + 'vw';
+            el.style.top = Math.random() * 100 + 'vh';
+            document.body.appendChild(el);
+            animateFloatingElement(el);
+        }
+
+        function animateFloatingElement(el) {
+            let posX = parseFloat(el.style.left);
+            let posY = parseFloat(el.style.top);
+            // Random speed components
+            let dx = (Math.random() - 0.5) * 0.5;
+            let dy = (Math.random() - 0.5) * 0.5;
+
+            function move() {
+                posX += dx;
+                posY += dy;
+
+                // Screen boundaries bounce mapping
+                if (posX < 0 || posX > 95) dx *= -1;
+                if (posY < 0 || posY > 95) dy *= -1;
+
+                el.style.left = posX + 'vw';
+                el.style.top = posY + 'vh';
+                requestAnimationFrame(move);
+            }
+            move();
+        }
+
+        // 2. Button Action Handlers
+        nameBtn.addEventListener('click', () => {
+            if(nameRolling) return;
+            nameRolling = true;
+            nameBtn.disabled = true;
+            nameDisplay.classList.add('shuffling');
+            
+            // Fast text swapping loop
+            nameInterval = setInterval(() => {
+                nameDisplay.innerText = names[Math.floor(Math.random() * names.length)];
+            }, 80);
+            
+            checkBothRolling();
+        });
+
+        questionBtn.addEventListener('click', () => {
+            if(questionRolling) return;
+            questionRolling = true;
+            questionBtn.disabled = true;
+            questionDisplay.classList.add('shuffling');
+            
+            // Fast text swapping loop
+            questionInterval = setInterval(() => {
+                questionDisplay.innerText = "🌀 Shuffling Questions...";
+            }, 80);
+
+            checkBothRolling();
+        });
+
+        // 3. Timing and Trigger sync coordination logic
+        function checkBothRolling() {
+            if (nameRolling && questionRolling) {
+                // Pick final outcomes early, lock them away silently
+                finalName = names[Math.floor(Math.random() * names.length)];
+                finalQuestion = questions[Math.floor(Math.random() * questions.length)];
+
+                // countdown countdown window loop closure rule (5000ms = 5 seconds)
+                setTimeout(() => {
+                    clearInterval(nameInterval);
+                    clearInterval(questionInterval);
+
+                    nameDisplay.classList.remove('shuffling');
+                    questionDisplay.classList.remove('shuffling');
+
+                    // Map down into boxes
+                    nameDisplay.innerText = finalName;
+                    questionDisplay.innerText = "Check the popup!";
+
+                    // Open popup container panel structure
+                    popName.innerText = `☕ ${finalName}'s Turn!`;
+                    popQuestion.innerText = `"${finalQuestion}"`;
+                    revealOverlay.classList.add('active');
+
+                    // Fire Confetti explosion dynamics
+                    fireConfetti();
+
+                }, 5000);
+            }
+        }
+
+        // 4. Confetti Mechanics
+        function fireConfetti() {
+            var duration = 3 * 1000;
+            var end = Date.now() + duration;
+
+            (function frame() {
+                confetti({
+                    particleCount: 4,
+                    angle: 60,
+                    spread: 55,
+                    origin: { x: 0 },
+                    colors: ['#6f4e37', '#bc6c25', '#fefae0']
+                });
+                confetti({
+                    particleCount: 4,
+                    angle: 120,
+                    spread: 55,
+                    origin: { x: 1 },
+                    colors: ['#6f4e37', '#bc6c25', '#fefae0']
+                });
+
+                if (Date.now() < end) {
+                    requestAnimationFrame(frame);
+                }
+            }());
+        }
+
+        // Close window resetting buttons loop
+        function closeReveal() {
+            revealOverlay.classList.remove('active');
+            nameBtn.disabled = false;
+            questionBtn.disabled = false;
+            nameRolling = false;
+            questionRolling = false;
+            nameDisplay.innerText = "☕ Ready?";
+            questionDisplay.innerText = "❓ Ready?";
+        }
+    </script>
+</body>
+</html>
